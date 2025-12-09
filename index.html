@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARC Swap – Testnet By storcktiktok</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+<style>
+/* --------------------------- ROOT --------------------------- */
+:root {
+  --bg1:#051327;
+  --bg2:#0A1E39;
+  --card:#ffffff;
+  --text-dark:#0d1b2a;
+  --text-soft:#607083;
+  --primary:#1677ff; /* azul arc */
+  --primary-hover:#0f6cf4;
+  --radius:14px;
+  font-family:'Inter',sans-serif;
+}
+
+body{
+  margin:0;
+  background:linear-gradient(135deg,var(--bg1),var(--bg2));
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  color:#fff;
+  padding:30px;
+}
+
+/* --------------------------- CARD --------------------------- */
+.container{
+  background:var(--card);
+  width:100%;
+  max-width:430px;
+  padding:35px;
+  border-radius:22px;
+  box-shadow:0 10px 35px rgba(0,0,0,.45);
+  color:var(--text-dark);
+}
+
+/* --------------------------- TITLE --------------------------- */
+.logo-area{
+  text-align:center;
+  margin-bottom:22px;
+}
+
+.logo-area h2{
+  font-size:22px;
+  margin:0;
+}
+.logo-area h1{
+  font-size:27px;
+  margin:3px 0;
+  font-weight:700;
+}
+.logo-area span{
+  color:var(--text-soft);
+  font-size:14px;
+}
+
+/* --------------------------- BUTTONS --------------------------- */
+.btn{
+  width:100%;
+  padding:14px;
+  border-radius:var(--radius);
+  background:var(--primary);
+  color:#fff;
+  font-size:16px;
+  border:none;
+  cursor:pointer;
+  font-weight:600;
+  transition:.2s;
+  margin-top:15px;
+}
+
+.btn:hover{
+  background:var(--primary-hover);
+  transform:translateY(-2px);
+}
+
+/* --------------------------- INPUTS --------------------------- */
+label{
+  font-size:15px;
+  font-weight:600;
+  margin-top:14px;
+  display:block;
+}
+
+select,input{
+  width:100%;
+  padding:14px;
+  border-radius:var(--radius);
+  border:1.5px solid #e6eaef;
+  outline:none;
+  font-size:15px;
+  margin-top:8px;
+  transition:border .2s;
+}
+
+select:hover,input:hover{
+  border-color:var(--primary);
+}
+
+.amount-wrap{
+  position:relative;
+}
+.max{
+  position:absolute;
+  right:14px;
+  top:50%;
+  transform:translateY(-50%);
+  font-size:13px;
+  font-weight:700;
+  color:var(--primary);
+  cursor:pointer;
+}
+
+/* --------------------------- FOOTER --------------------------- */
+.fee{
+  text-align:center;
+  font-size:14px;
+  color:var(--text-soft);
+  margin-top:15px;
+}
+footer{
+  text-align:center;
+  margin-top:5px;
+  font-size:13px;
+  color:var(--text-soft);
+}
+
+#status{
+  text-align:center;
+  margin-top:10px;
+  font-weight:600;
+  color:#0f7bff;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <div class="logo-area">
+    <h2>ARC NETWORK</h2>
+    <h1>ARC Swap</h1>
+    <span>Testnet — By storcktiktok</span>
+  </div>
+
+  <button class="btn" id="connectBtn">Connect Wallet</button>
+
+  <label>From</label>
+  <select id="from"></select>
+
+  <label>To</label>
+  <select id="to"></select>
+
+  <label>Amount</label>
+  <div class="amount-wrap">
+    <input type="number" id="amount" placeholder="0.00">
+    <div class="max" id="maxBtn">MAX</div>
+  </div>
+
+  <button class="btn" id="swapBtn">Swap</button>
+
+  <div id="status"></div>
+  <div class="fee">Network Fee: 1 USDC</div>
+  <footer>ARC Network Testnet Interface</footer>
+</div>
+
+<script>
+/* ===== TOKENS ===== */
+const TOKENS = {
+  USDC:"0x3600000000000000000000000000000000000000",
+  EURC:"0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a",
+  USDT:"0x175CdB1D338945f0D851A741ccF787D343E57952",
+  SRAC:"0x49cd69442dB073E7b94B0124e316AB7C68b95988",
+  RACS:"0x6E63e2cABECCe5c3A1c37b79A958a9542076A1e3",
+  SACS:"0x63F856fBAB3535174bFaFD6EFd720C634d6FD458",
+  KITTY:"0xe470A3Fb08345FD4a84c1b56Bd35bA7Be6297C3d",
+  DOGG:"0x832Fa4331050045F911bD6d59EAD144A04B965cB"
+};
+
+const ABI=["function transfer(address,uint256) returns(bool)"];
+const VAULT="0x000000000000000000000000000000000000dEaD";
+const FEE=ethers.utils.parseUnits("1",6);
+
+const from=document.getElementById("from");
+const to=document.getElementById("to");
+const status=document.getElementById("status");
+
+Object.keys(TOKENS).forEach(k=>{
+  let o=document.createElement("option");
+  o.value=TOKENS[k];
+  o.textContent=k;
+  from.appendChild(o.cloneNode(true));
+  to.appendChild(o);
+});
+
+let provider,signer;
+
+/* Connect */
+document.getElementById("connectBtn").onclick=async()=>{
+  await ethereum.request({method:"eth_requestAccounts"});
+  provider=new ethers.providers.Web3Provider(window.ethereum);
+  signer=provider.getSigner();
+  status.innerText="Wallet connected ✓";
+};
+
+/* MAX fake */
+document.getElementById("maxBtn").onclick=()=>{
+  document.getElementById("amount").value=100;
+};
+
+/* Swap */
+document.getElementById("swapBtn").onclick=async()=>{
+  if(!signer)return alert("Connect wallet first");
+  if(from.value===to.value)return alert("Select different tokens");
+  const amount=document.getElementById("amount").value;
+  if(!amount||amount<=0)return alert("Invalid amount");
+
+  status.innerText="Processing…";
+  let token=new ethers.Contract(from.value,ABI,signer);
+  let usdc =new ethers.Contract(TOKENS.USDC,ABI,signer);
+
+  await usdc.transfer(VAULT,FEE);
+  await token.transfer(VAULT,ethers.utils.parseUnits(amount,18));
+
+  status.innerText="Swap completed ✔ (Testnet Simulation)";
+};
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
